@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IT 412 Platform Technologies App</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 2rem; }
+    input, button { padding: 0.6rem; font-size: 1rem; }
+    button { background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    .card { border: 1px solid #ddd; padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 0.75rem; }
+  </style>
+</head>
+<body>
+  <h1>Cloud Item Tracker</h1>
+  <form id="itemForm">
+    <input type="text" id="name" placeholder="Item Name (required)" required />
+    <input type="text" id="description" placeholder="Description (optional)" />
+    <button type="submit">Add Record</button>
+  </form>
+
+  <h2>Stored Cloud Records</h2>
+  <div id="itemsList">Loading...</div>
+
+  <script>
+    const listEl = document.getElementById('itemsList');
+    const formEl = document.getElementById('itemForm');
+
+    async function loadItems() {
+      const res = await fetch('/api/items');
+      const items = await res.json();
+      listEl.innerHTML = items.length
+        ? items.map(i => `<div class="card"><strong>${i.name}</strong><p>${i.description || ''}</p></div>`).join('')
+        : '<p>No records yet.</p>';
+    }
+
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('name').value;
+      const description = document.getElementById('description').value;
+
+      const res = await fetch('/api/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description })
+      });
+
+      if (res.ok) {
+        formEl.reset();
+        loadItems();
+      }
+    });
+
+    loadItems();
+  </script>
+</body>
+</html>
