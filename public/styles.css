@@ -394,4 +394,25 @@
   .auth-mobile-brand { display: none; }
   .auth-page-card { padding: 48px; }
 }
+.check-email-page { display: block; min-height: 100vh; padding: 1px 16px; }
+.check-email-page .auth-page-panel { min-height: calc(100vh - 2px); align-content: center; }
+.check-email-card { text-align: center; }
+.check-email-icon { width: 64px; height: 64px; margin: 0 auto 20px; border-radius: 20px; display: grid; place-items: center; background: var(--green-soft); color: var(--green); font-size: 30px; }
+.check-email-card > p { line-height: 1.65; }
+.check-email-card > p strong { color: var(--text); overflow-wrap: anywhere; }
+.check-email-card .auth-submit { margin-top: 16px; }
+.confirmation-page { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: var(--bg); }
+.confirmation-card { width: min(100%, 460px); padding: 34px 24px; border: 1px solid var(--border); border-radius: 22px; background: white; box-shadow: var(--shadow); text-align: center; }
+.confirmation-logo { width: 54px; height: 54px; margin: 0 auto 26px; display: grid; place-items: center; }
+.confirmation-logo .icon { width: 28px; height: 28px; }
+.confirmation-indicator { width: 40px; height: 40px; margin: 0 auto 18px; border: 4px solid var(--green-soft); border-top-color: var(--green); border-radius: 50%; animation: confirmation-spin .8s linear infinite; }
+.confirmation-indicator.complete { animation: none; border: 0; background: var(--green-soft); position: relative; }
+.confirmation-indicator.complete::after { content: "✓"; color: var(--green-dark); font-size: 23px; font-weight: 800; line-height: 40px; }
+.confirmation-indicator.failed { animation: none; border: 0; background: #FFF0EE; position: relative; }
+.confirmation-indicator.failed::after { content: "!"; color: #A5362E; font-size: 23px; font-weight: 800; line-height: 40px; }
+.confirmation-card h1 { margin: 0 0 8px; font-size: 23px; }
+.confirmation-card p { margin: 0; color: var(--muted); line-height: 1.6; font-size: 14px; }
+.confirmation-link { display: inline-flex; align-items: center; justify-content: center; margin-top: 22px; padding: 0 20px; text-decoration: none; }
+@keyframes confirmation-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .confirmation-indicator { animation-duration: 2s; } }
   

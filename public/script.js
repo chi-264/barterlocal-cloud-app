@@ -4,6 +4,7 @@ let supabaseClient = null;
 let authSession = null;
 let currentView = 'home';
 let listings = [];
+let pendingSignupEmail = '';
 
 const demoListings = [
   { id: 'demo-1', title: 'Mountain Bicycle', description: 'Well-maintained bicycle ready for local trips.', desired_exchange: 'Laptop or bicycle accessories', barangay: 'Kauswagan', status: 'Available', condition: 'Good', owner_id: 'demo', latitude: 8.4869, longitude: 124.6468, listing_images: [{ image_url: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890?auto=format&fit=crop&w=700&q=88' }] },
@@ -190,6 +191,21 @@ function authPageView(mode) {
   </div>`;
 }
 
+function checkEmailView() {
+  return `<div class="auth-page check-email-page">
+    <section class="auth-page-panel">
+      <div class="auth-page-card check-email-card">
+        <div class="check-email-icon" aria-hidden="true">✉</div>
+        <h1>Check your email</h1>
+        <p>We sent a confirmation link to <strong>${escapeHtml(pendingSignupEmail)}</strong>.</p>
+        <p>Open the email and follow the link to confirm your address. We’ll sign you in and take you to BarterLocal.</p>
+        <button class="btn btn-primary auth-submit" id="resendConfirmation">Resend confirmation email</button>
+        <p class="auth-switch-text">Entered the wrong email? <button type="button" data-view="signup">Back to sign up</button></p>
+      </div>
+    </section>
+  </div>`;
+}
+
 function adminView() {
   return `<div class="content"><div class="page-heading"><h1>Administrator</h1></div><div class="stats admin-stats"><article class="stat-card"><strong id="adminUsers">—</strong><span>Total Users</span></article><article class="stat-card"><strong id="adminListings">—</strong><span>Total Listings</span></article><article class="stat-card"><strong id="adminProposals">—</strong><span>Pending Proposals</span></article><article class="stat-card"><strong id="adminReports">—</strong><span>Pending Reports</span></article></div><div class="admin-menu"><button>User management <span>›</span></button><button>Listing moderation <span>›</span></button><button>Category management <span>›</span></button><button>Activity and audit logs <span>›</span></button></div></div>`;
 }
@@ -202,9 +218,9 @@ function listingDetailView(listing) {
 function renderView(view) {
   currentView = view;
   window.history.replaceState({}, '', view === 'login' || view === 'signup' ? `#${view}` : '#');
-  document.body.classList.toggle('auth-page-active', view === 'login' || view === 'signup');
+  document.body.classList.toggle('auth-page-active', ['login', 'signup', 'check-email'].includes(view));
   document.querySelectorAll('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.view === view));
-  const renderers = { home: homeView, explore: exploreView, nearby: nearbyView, create: createView, messages: messagesView, profile: profileView, notifications: notificationsView, proposals: proposalsView, transactions: transactionsView, admin: adminView, login: () => authPageView('login'), signup: () => authPageView('signup') };
+  const renderers = { home: homeView, explore: exploreView, nearby: nearbyView, create: createView, messages: messagesView, profile: profileView, notifications: notificationsView, proposals: proposalsView, transactions: transactionsView, admin: adminView, login: () => authPageView('login'), signup: () => authPageView('signup'), 'check-email': checkEmailView };
   appMain.innerHTML = renderers[view] ? renderers[view]() : homeView();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   bindViewEvents(view);
@@ -239,6 +255,35 @@ function bindViewEvents(view) {
   if (view === 'create') bindCreateListing();
   if (view === 'admin') loadAdminStats();
   if (view === 'login' || view === 'signup') bindDedicatedAuth(view);
+  if (view === 'check-email') bindCheckEmail();
+}
+
+function bindCheckEmail() {
+  document.getElementById('resendConfirmation')?.addEventListener('click', async event => {
+    if (!supabaseClient || !pendingSignupEmail) {
+      showToast('Signup email is unavailable. Please return to sign up.', 'error');
+      return;
+    }
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = 'Sending…';
+    try {
+      const { error } = await supabaseClient.auth.resend({
+        type: 'signup',
+        email: pendingSignupEmail,
+        options: { emailRedirectTo: `${window.location.origin}/confirm-email.html` }
+      });
+      if (error) throw error;
+      showToast('A new confirmation email has been sent.', 'success');
+    } catch (error) {
+      showToast(error.message || 'Could not resend the confirmation email.', 'error');
+    } finally {
+      if (button.isConnected) {
+        button.disabled = false;
+        button.textContent = 'Resend confirmation email';
+      }
+    }
+  });
 }
 
 function bindDedicatedAuth(mode) {
@@ -284,14 +329,14 @@ function bindDedicatedAuth(mode) {
           password,
           options: {
             data: { display_name: formData.get('displayName') },
-            emailRedirectTo: window.location.origin
+            emailRedirectTo: `${window.location.origin}/confirm-email.html`
           }
         });
         if (result.error) throw result.error;
         if (!result.data.session) {
-          feedback.textContent = 'Check your inbox for the verification email before signing in.';
-          feedback.hidden = false;
-          showToast(feedback.textContent, 'info');
+          pendingSignupEmail = email;
+          renderView('check-email');
+          return;
         } else {
           feedback.textContent = 'Your account is ready.';
           feedback.hidden = false;
@@ -445,7 +490,7 @@ document.getElementById('authForm').addEventListener('submit', async event => {
         password,
         options: {
           data: { display_name: formData.get('displayName') },
-          emailRedirectTo: window.location.origin
+          emailRedirectTo: `${window.location.origin}/confirm-email.html`
         }
       });
       if (result.error) throw result.error;
