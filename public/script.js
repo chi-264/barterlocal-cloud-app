@@ -282,7 +282,10 @@ function bindDedicatedAuth(mode) {
         result = await supabaseClient.auth.signUp({
           email,
           password,
-          options: { data: { display_name: formData.get('displayName') } }
+          options: {
+            data: { display_name: formData.get('displayName') },
+            emailRedirectTo: window.location.origin
+          }
         });
         if (result.error) throw result.error;
         if (!result.data.session) {
@@ -440,7 +443,10 @@ document.getElementById('authForm').addEventListener('submit', async event => {
       result = await supabaseClient.auth.signUp({
         email,
         password,
-        options: { data: { display_name: formData.get('displayName') } }
+        options: {
+          data: { display_name: formData.get('displayName') },
+          emailRedirectTo: window.location.origin
+        }
       });
       if (result.error) throw result.error;
       showToast(result.data.session ? 'Account created' : 'Check your email to verify your account');
