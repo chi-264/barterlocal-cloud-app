@@ -70,7 +70,11 @@
     </form>
     <button class="auth-switch" id="authSwitch">New to BarterLocal? Create an account</button>
   </section>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
+    <span class="toast-icon" id="toastIcon" aria-hidden="true"></span>
+    <span class="toast-copy"><strong id="toastTitle"></strong><span id="toastMessage"></span></span>
+    <button class="toast-close" id="toastClose" aria-label="Dismiss notification">&times;</button>
+  </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

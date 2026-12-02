@@ -13,12 +13,25 @@ const demoListings = [
 ];
 
 let toastTimer;
-function showToast(message) {
-  toast.textContent = message;
+function showToast(message, type = 'info') {
+  const titles = { success: 'Success', error: 'Something went wrong', info: 'Notice' };
+  const icons = { success: '✓', error: '!', info: 'i' };
+  const normalizedType = Object.hasOwn(titles, type) ? type : 'info';
+  document.getElementById('toastTitle').textContent = titles[normalizedType];
+  document.getElementById('toastMessage').textContent = message;
+  document.getElementById('toastIcon').textContent = icons[normalizedType];
+  toast.classList.remove('success', 'error', 'info');
+  toast.classList.add(normalizedType);
+  toast.setAttribute('role', normalizedType === 'error' ? 'alert' : 'status');
+  toast.setAttribute('aria-live', normalizedType === 'error' ? 'assertive' : 'polite');
   toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+  if (normalizedType !== 'error') {
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
+  }
 }
+
+document.getElementById('toastClose').addEventListener('click', () => toast.classList.remove('show'));
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
@@ -169,6 +182,7 @@ function authPageView(mode) {
           <label>Password<div class="password-field"><input name="password" type="password" minlength="6" autocomplete="${isSignup ? 'new-password' : 'current-password'}" placeholder="At least 6 characters" required><button type="button" id="togglePassword" aria-label="Show password">Show</button></div></label>
           ${isSignup ? '<label class="terms-check"><input type="checkbox" name="terms" required><span>I agree to the Community Guidelines and Privacy Policy.</span></label>' : '<div class="auth-options"><label class="remember-check"><input type="checkbox"> Remember me</label><button type="button" id="forgotPassword">Forgot password?</button></div>'}
           <button class="btn btn-primary auth-submit" type="submit">${isSignup ? 'Create account' : 'Log in'}</button>
+          <p class="auth-feedback" id="authFeedback" role="status" aria-live="polite" hidden></p>
         </form>
         <p class="auth-switch-text">${isSignup ? 'Already have an account?' : 'New to BarterLocal?'} <button type="button" data-view="${isSignup ? 'login' : 'signup'}">${isSignup ? 'Log in' : 'Create account'}</button></p>
       </div>
@@ -236,21 +250,29 @@ function bindDedicatedAuth(mode) {
   });
   document.getElementById('forgotPassword')?.addEventListener('click', async () => {
     const email = document.querySelector('#dedicatedAuthForm input[name="email"]')?.value;
-    if (!email) { showToast('Enter your email address first'); return; }
-    if (!supabaseClient) { showToast('Password reset is unavailable in demo mode'); return; }
+    if (!email) { showToast('Enter your email address first', 'error'); return; }
+    if (!supabaseClient) { showToast('Password reset is unavailable in demo mode', 'error'); return; }
     const { error } = await supabaseClient.auth.resetPasswordForEmail(email);
-    showToast(error ? error.message : 'Password reset email sent');
+    showToast(error ? error.message : 'Password reset email sent', error ? 'error' : 'success');
   });
   document.getElementById('dedicatedAuthForm')?.addEventListener('submit', async event => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const email = formData.get('email');
     const password = formData.get('password');
+    const form = event.currentTarget;
+    const submitButton = form.querySelector('[type="submit"]');
+    const feedback = document.getElementById('authFeedback');
+    const originalLabel = submitButton.textContent;
+    submitButton.disabled = true;
+    submitButton.textContent = mode === 'signup' ? 'Creating account…' : 'Signing in…';
+    feedback.hidden = true;
+    feedback.textContent = '';
     if (!supabaseClient) {
       authSession = { access_token: 'demo-session' };
       updateTopAuth();
       closeAuth();
-      showToast(mode === 'signup' ? 'Demo account created' : 'Signed in');
+      showToast(mode === 'signup' ? 'Demo account created' : 'Signed in', 'success');
       renderView('home');
       return;
     }
@@ -263,18 +285,39 @@ function bindDedicatedAuth(mode) {
           options: { data: { display_name: formData.get('displayName') } }
         });
         if (result.error) throw result.error;
-        showToast(result.data.session ? 'Account created' : 'Check your email to verify your account');
+        if (!result.data.session) {
+          feedback.textContent = 'Check your inbox for the verification email before signing in.';
+          feedback.hidden = false;
+          showToast(feedback.textContent, 'info');
+        } else {
+          feedback.textContent = 'Your account is ready.';
+          feedback.hidden = false;
+          showToast(feedback.textContent, 'success');
+        }
       } else {
         result = await supabaseClient.auth.signInWithPassword({ email, password });
         if (result.error) throw result.error;
-        showToast('Signed in');
+        showToast('Signed in', 'success');
       }
       authSession = result.data.session;
       updateTopAuth();
-      closeAuth();
-      if (authSession) renderView('home');
+      if (authSession) {
+        closeAuth();
+        renderView('home');
+      }
     } catch (error) {
-      showToast(error.message);
+      const message = error.message || 'Authentication failed. Please try again.';
+      feedback.textContent = mode === 'signup' && /rate.?limit|too many|email.*limit/i.test(message)
+        ? 'Signup email limit reached. Supabase’s built-in email service has a low sending quota. Wait for the limit to reset, or configure a custom SMTP provider in Supabase Auth settings. Repeated retries will not bypass the limit.'
+        : message;
+      feedback.hidden = false;
+      feedback.classList.add('error');
+      showToast(feedback.textContent, 'error');
+    } finally {
+      if (submitButton.isConnected) {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+      }
     }
   });
 }
@@ -286,7 +329,7 @@ function bindDetailEvents(listing) {
 }
 
 function initializeMap() {
-  if (!window.L) { showToast('Map library unavailable'); return; }
+  if (!window.L) { showToast('Map library unavailable', 'error'); return; }
   const map = L.map('map').setView([8.4802, 124.6491], 13);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
   listings.forEach(listing => {
@@ -297,7 +340,7 @@ function initializeMap() {
       map.setView([position.coords.latitude, position.coords.longitude], 14);
       L.circleMarker([position.coords.latitude, position.coords.longitude], { radius: 7, color: '#228B5A', fillColor: '#228B5A', fillOpacity: 1 }).addTo(map);
       showToast('Current location updated');
-    }, () => showToast('Location permission was not granted'));
+    }, () => showToast('Location permission was not granted', 'error'));
   });
 }
 
@@ -307,7 +350,7 @@ function bindCreateListing() {
       document.getElementById('latitude').value = position.coords.latitude.toFixed(6);
       document.getElementById('longitude').value = position.coords.longitude.toFixed(6);
       showToast('Approximate location added');
-    }, () => showToast('Location permission was not granted'));
+    }, () => showToast('Location permission was not granted', 'error'));
   });
   document.getElementById('createListingForm')?.addEventListener('submit', async event => {
     event.preventDefault();
@@ -320,10 +363,10 @@ function bindCreateListing() {
       try {
         await api('/api/listings', { method: 'POST', body: JSON.stringify(payload) });
         await loadListings();
-        showToast('Listing published');
+        showToast('Listing published', 'success');
         renderView('explore');
       } catch (error) {
-        showToast(error.message);
+        showToast(error.message, 'error');
       }
     });
   });
@@ -337,7 +380,7 @@ async function loadAdminStats() {
     document.getElementById('adminProposals').textContent = stats.pendingProposals;
     document.getElementById('adminReports').textContent = stats.pendingReports;
   } catch (error) {
-    showToast(error.message);
+    showToast(error.message, 'error');
   }
 }
 
@@ -410,7 +453,7 @@ document.getElementById('authForm').addEventListener('submit', async event => {
     closeAuth();
     renderView('home');
   } catch (error) {
-    showToast(error.message);
+    showToast(error.message, 'error');
   }
 });
 

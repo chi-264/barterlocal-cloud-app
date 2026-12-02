@@ -17,10 +17,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/chi-264/it412-cloud-app.git"
+    "url": "git+https://github.com/chi-264/barterlocal-cloud-app.git"
   },
   "bugs": {
-    "url": "https://github.com/chi-264/it412-cloud-app/issues"
+    "url": "https://github.com/chi-264/barterlocal-cloud-app/issues"
   },
-  "homepage": "https://github.com/chi-264/it412-cloud-app#readme"
+  "homepage": "https://github.com/chi-264/barterlocal-cloud-app#readme"
 }
