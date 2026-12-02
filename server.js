@@ -49,6 +49,7 @@ const authUser = async (req) => {
   if (!token) return null;
   const { data, error } = await supabase.auth.getUser(token);
   if (error) return null;
+  if (!data.user?.email_confirmed_at) return null;
   return data.user;
 };
 
